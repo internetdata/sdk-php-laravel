@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Require internetdata/internetdata 3.0.0: a capped lookup fails open and is logged, an absent member reads null ([`0b62047`](https://github.com/internetdata/sdk-php-laravel/commit/0b62047b7b36c54cfc04cf77ddb17f4e615f9804))
+
 ## 1.1.4 - 2026-11-29
 
 ### Features
