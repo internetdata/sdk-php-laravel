@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.4 - 2026-11-29
+
+### Features
+
+- Require internetdata/internetdata 2.21.0: an answer without the company and abuse contact reads ([`24ff757`](https://github.com/internetdata/sdk-php-laravel/commit/24ff757484a844c1b045e67a7792b9e4ad74b7d4))
+
+### Fixes
+
+- README: what a lookup without a key answers ([`d0d776c`](https://github.com/internetdata/sdk-php-laravel/commit/d0d776c21827f840f838d22935ed5858aac7502e))
+
 ## 1.1.3 - 2026-11-28
 
 ### Features
