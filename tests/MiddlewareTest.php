@@ -6,7 +6,9 @@ namespace InternetData\Laravel\Tests;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use InternetData\CapReachedException;
 use InternetData\Client;
+use InternetData\ErrorKind;
 use InternetData\Laravel\InternetDataMiddleware;
 use InternetData\Laravel\Selectors;
 use InternetData\Middleware\Core;
@@ -177,12 +179,12 @@ final class MiddlewareTest extends TestCase
         ));
         $request = self::request();
         self::assertSame(200, self::pass($middleware, $request)->getStatusCode());
-        self::assertSame('', InternetDataMiddleware::lookup($request)?->result->asn->type);
+        self::assertNull(InternetDataMiddleware::lookup($request)?->result->asn->type);
         self::assertCount(1, $warnings);
         self::assertStringContainsString('asn.type', $warnings[0]);
     }
 
-    // The free plan's answer leaves out `company` and `abuse`, which read as empty objects: a condition
+    // The free plan's answer leaves out `company` and `abuse`, which read null: a condition
     // inside either never matches there and is warned about by the object's name, and the same
     // condition refuses an address whose paid answer carries the company.
     public function testACompanyConditionOnAnAnswerWithoutItNeverMatches(): void
@@ -200,8 +202,8 @@ final class MiddlewareTest extends TestCase
         $request = self::request();
         self::assertSame(200, self::pass($middleware, $request)->getStatusCode());
         $result = InternetDataMiddleware::lookup($request)?->result;
-        self::assertSame('', $result?->company->name);
-        self::assertSame('', $result->abuse->email);
+        self::assertNull($result?->company);
+        self::assertNull($result->abuse);
         self::assertCount(1, $warnings);
         self::assertStringContainsString('blockCondition names company,', $warnings[0]);
 
@@ -238,6 +240,63 @@ final class MiddlewareTest extends TestCase
         $request = self::request(ip: self::PUBLIC_IP);
         self::assertSame(200, self::pass($person, $request)->getStatusCode());
         self::assertFalse(InternetDataMiddleware::lookup($request)?->result->isBot);
+
+        $free = self::middleware(new MwOptions(
+            client: self::client(self::serving(Stub::answer(self::PUBLIC_IP))),
+            blockCondition: ['isBot' => true],
+            onWarn: static function (string $m): void {
+            },
+        ));
+        $request = self::request(ip: self::PUBLIC_IP);
+        self::assertSame(200, self::pass($free, $request)->getStatusCode());
+        self::assertNull(InternetDataMiddleware::lookup($request)?->result->isBot, 'left out reads null, never false');
+    }
+
+    // The corpus's `capped` case, through the middleware: a capped lookup is a failed one, so the request
+    // goes on with nothing attached (or is refused under failClosed), and one error naming quota_exceeded
+    // is logged a minute however many requests fail open.
+    public function testACappedLookupFailsOpenAttachesNothingAndLogsOnceAMinute(): void
+    {
+        $capped = self::corpus()['capped'];
+        self::assertSame(
+            [false, 'next', 'refuse', ['level' => 'error', 'names' => 'quota_exceeded', 'atMostPerSeconds' => 60]],
+            [$capped['expect']['attached'], $capped['expect']['failOpen'], $capped['expect']['failClosed'], $capped['expect']['log']],
+            'the corpus says what this test asserts',
+        );
+        $body = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            false,
+            512,
+            JSON_THROW_ON_ERROR
+        )->middleware->capped->body;
+        $logged = [];
+        $options = static function (bool $closed) use ($body, &$logged): MwOptions {
+            return new MwOptions(
+                client: new Client(new Options(cache: false, retries: 0, httpClient: self::serving($body)->client)),
+                ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+                blockCondition: ['location' => ['country' => 'AT']],
+                failClosed: $closed,
+                onError: function (string $m) use (&$logged): void {
+                    $logged[] = $m;
+                },
+            );
+        };
+
+        $open = self::middleware($options(false));
+        for ($i = 0; $i < 4; $i++) {
+            $request = self::request();
+            self::assertSame(200, self::pass($open, $request)->getStatusCode(), 'fails open');
+            $lookup = InternetDataMiddleware::lookup($request);
+            self::assertNull($lookup?->result, 'nothing is attached');
+            self::assertInstanceOf(CapReachedException::class, $lookup->error);
+            self::assertSame(ErrorKind::QuotaExceeded, $lookup->error->kind);
+            self::assertTrue($lookup->error->result->capReached, 'the error still carries the basics');
+        }
+        self::assertCount(1, $logged, 'one error a minute');
+        self::assertStringContainsString('quota_exceeded', $logged[0]);
+
+        $closed = self::middleware($options(true));
+        self::assertSame(403, self::pass($closed, self::request())->getStatusCode(), 'failClosed refuses');
     }
 
     public function testSkipLeavesTheRequestUntouched(): void

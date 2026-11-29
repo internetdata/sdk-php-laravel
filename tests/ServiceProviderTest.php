@@ -43,6 +43,29 @@ final class ServiceProviderTest extends TestCase
         );
     }
 
+    // `on_error` is where a capped lookup's error goes, and the provider must carry it to the core: a
+    // key it dropped would send the error to error_log instead.
+    public function testOnErrorReachesTheCoreAndACappedLookupIsLoggedThere(): void
+    {
+        $stub = new Stub(Stub::lookups([
+            self::PUBLIC_IP => ['status' => 200, 'body' => Stub::answer(self::PUBLIC_IP, ['cap_reached' => true])],
+        ]));
+        $logged = [];
+        $this->app['config']->set('internetdata.client', new Client(
+            new Options(cache: false, retries: 0, httpClient: $stub->client),
+        ));
+        $this->app['config']->set('internetdata.on_error', function (string $m) use (&$logged): void {
+            $logged[] = $m;
+        });
+
+        $middleware = $this->app->make(InternetDataMiddleware::class);
+        $response = $middleware->handle(Request::create('/'), static fn (): Response => new Response('ok'));
+
+        self::assertSame(200, $response->getStatusCode(), 'a capped lookup fails open');
+        self::assertCount(1, $logged);
+        self::assertStringContainsString('quota_exceeded', $logged[0]);
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(InternetDataMiddleware::class);
