@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.1 - 2026-11-30
+
+### Features
+
+- Require internetdata/internetdata 3.1.0: a vocabulary value the API adds reads as served ([`11c67aa`](https://github.com/internetdata/sdk-php-laravel/commit/11c67aa58ff203bd89609583f48516e79ceb5d15))
+
 ## 2.0.0 - 2026-11-29
 
 ### Breaking changes
