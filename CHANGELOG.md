@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.2 - 2026-12-03
+
+### Features
+
+- Require internetdata 3.2.0: reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company ([`1cc94e0`](https://github.com/internetdata/sdk-php-laravel/commit/1cc94e04d2042949e046eae6bf7486a9f2a330f4))
+
 ## 2.0.1 - 2026-11-30
 
 ### Features
