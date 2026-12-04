@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 return [
-    // Your API key. Without one a lookup is on Unlimited, the free plan, and every
-    // lookup shares the rate limit of your server's one address, so a busy
-    // site sees bursts refused. A paid plan answers every field.
+    // Your API key: create a free one in the console. A free key answers the basics on
+    // its organization's quota; a paid plan answers every field.
     'api_key' => env('INTERNETDATA_API_KEY'),
 
     // What to block on, in the shape of a Result. Leave it null to only enrich the
