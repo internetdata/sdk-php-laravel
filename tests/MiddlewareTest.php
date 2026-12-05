@@ -349,6 +349,26 @@ final class MiddlewareTest extends TestCase
         self::assertSame(self::PUBLIC_IP, InternetDataMiddleware::lookup($forged)?->ip);
     }
 
+    // RFC 9110 section 5.3: repeated header lines are one list. A runtime that hands the framework each
+    // line as its own value (RoadRunner, FrankenPHP) must not let the first, which the caller wrote,
+    // stand in front of the proxy's: depth 1 is the last hop, 8.8.4.4, and a public address is
+    // asked about rather than answered locally.
+    public function testARepeatedXForwardedForIsOneListForTheHopCount(): void
+    {
+        $stub = self::serving(Stub::answer('8.8.4.4'));
+        $middleware = self::middleware(new MwOptions(
+            client: self::client($stub),
+            ipSelector: Selectors::xff(1),
+        ));
+        $request = self::request();
+        $request->headers->set('X-Forwarded-For', ['6.6.6.6', '8.8.4.4']);
+        self::assertCount(2, $request->headers->all('x-forwarded-for'), 'the request holds two lines');
+        self::pass($middleware, $request);
+
+        self::assertSame('8.8.4.4', InternetDataMiddleware::lookup($request)?->ip);
+        self::assertSame(['/8.8.4.4'], $stub->calls, 'the lookup that reached the API asked for the last hop');
+    }
+
     public function testAHeaderSelectorReadsTheEdgeThatWritesIt(): void
     {
         $stub = self::serving(Stub::answer('146.70.116.131'));
