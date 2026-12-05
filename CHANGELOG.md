@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.3 - 2026-12-05
+
+### Features
+
+- Require internetdata 3.3.0: isIspproxy and ispproxy ([`17e45ff`](https://github.com/internetdata/sdk-php-laravel/commit/17e45fff2163d3f14f2534fab67211b67db298d9))
+
+### Fixes
+
+- Read every X-Forwarded-For line as one list ([`6dc5183`](https://github.com/internetdata/sdk-php-laravel/commit/6dc5183d5db06a0f96634216d7780cdd179238b2))
+- Docs: a free key answers the basics on its quota ([`4732e8a`](https://github.com/internetdata/sdk-php-laravel/commit/4732e8a4290a1069ecc6f15b9bc95156a78ed50d))
+
 ## 2.0.2 - 2026-12-03
 
 ### Features
