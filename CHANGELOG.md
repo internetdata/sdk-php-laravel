@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.4 - 2026-12-07
+
+### Features
+
+- Require internetdata 3.4.0: a spent quota's 429 is logged once a minute ([`cfaff48`](https://github.com/internetdata/sdk-php-laravel/commit/cfaff489a531807cac94879e863137afbfb73c3d))
+
 ## 2.0.3 - 2026-12-05
 
 ### Features
