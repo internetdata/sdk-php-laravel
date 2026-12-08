@@ -39,6 +39,7 @@ return [
 
     // The store from config/cache.php that answers are kept in between requests: under
     // PHP-FPM the client, and a cache of its own, lasts one request. Null is your
-    // default store; false keeps answers in the client alone.
+    // default store; false keeps answers in the client alone. It also holds the once-a-minute
+    // error log and the once-an-hour warnings across requests, which false holds per request.
     'cache_store' => null,
 ];
