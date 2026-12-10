@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.6 - 2026-12-10
+
+### Fixes
+
+- Warn of a config key the middleware does not read, naming the nearest one ([`d6c17a0`](https://github.com/internetdata/sdk-php-laravel/commit/d6c17a0e3a50f5e0c6be67d81f94bb5e5f3be5d6))
+
 ## 2.0.5 - 2026-12-08
 
 ### Fixes
