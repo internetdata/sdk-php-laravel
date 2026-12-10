@@ -18,6 +18,15 @@ use Psr\SimpleCache\CacheInterface;
  */
 final class InternetDataServiceProvider extends ServiceProvider
 {
+    /** Every config key this provider reads; any other does nothing, and building the middleware warns of it. */
+    private const OPTIONS = [
+        'client', 'api_key', 'base_url', 'timeout', 'retries', 'ip_selector', 'block_condition', 'fail_closed',
+        'on_missing_field', 'skip', 'on_warn', 'cache_store', 'allow_bots', 'on_error', 'on_blocked',
+    ];
+
+    /** How long the cache store holds a warning once said, as long as the core holds its own. */
+    private const WARN_TTL_SECONDS = 3600;
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/internetdata.php', 'internetdata');
@@ -25,13 +34,18 @@ final class InternetDataServiceProvider extends ServiceProvider
         $this->app->singleton(InternetDataMiddleware::class, function ($app): InternetDataMiddleware {
             /** @var array<string, mixed> $config */
             $config = $app['config']->get('internetdata', []);
+            $strays = array_diff(array_map('strval', array_keys($config)), self::OPTIONS);
             $onBlocked = $config['on_blocked'] ?? [InternetDataMiddleware::class, 'refuse'];
             unset($config['on_blocked']);
+            $store = self::store($app, $config['cache_store'] ?? null);
 
-            return new InternetDataMiddleware(
-                new Core(self::options($config, self::store($app, $config['cache_store'] ?? null)), Selectors::default()),
+            $middleware = new InternetDataMiddleware(
+                new Core(self::options($config, $store), Selectors::default()),
                 $onBlocked,
             );
+            self::warnOfStrays($strays, $store, $config['on_warn'] ?? null);
+
+            return $middleware;
         });
     }
 
@@ -75,5 +89,64 @@ final class InternetDataServiceProvider extends ServiceProvider
             return null;
         }
         return $app['cache']->store(is_string($name) ? $name : null);
+    }
+
+    /**
+     * One warning per key that names no option, never an exception: an app carrying one keeps booting.
+     *
+     * @param iterable<string> $strays
+     */
+    private static function warnOfStrays(iterable $strays, ?CacheInterface $store, mixed $onWarn): void
+    {
+        foreach ($strays as $key) {
+            $nearest = self::nearest($key);
+            $hint = $nearest === null
+                ? 'The keys are ' . implode(', ', self::OPTIONS) . '.'
+                : "Did you mean \"{$nearest}\"" . ($nearest === 'timeout' ? ', which takes seconds' : '') . '?';
+            self::warnOnce(
+                "unknown config key \"{$key}\" in config/internetdata.php, which does nothing. {$hint}",
+                $store,
+                $onWarn,
+            );
+        }
+    }
+
+    /** The option nearest `$key` by edit distance, or null where none is within a third of its length. */
+    private static function nearest(string $key): ?string
+    {
+        $key = strtolower($key);
+        $nearest = null;
+        $distance = PHP_INT_MAX;
+        foreach (self::OPTIONS as $option) {
+            $d = levenshtein($key, $option);
+            if ($d < $distance && $d <= strlen($key) / 3) {
+                [$nearest, $distance] = [$option, $d];
+            }
+        }
+        return $nearest;
+    }
+
+    /**
+     * Says `$message` as the core's own warnings go, to `on_warn` or `error_log`: once an hour across
+     * requests where the cache store holds it, since PHP-FPM builds the middleware per request.
+     */
+    private static function warnOnce(string $message, ?CacheInterface $store, mixed $onWarn): void
+    {
+        if ($store !== null) {
+            try {
+                $key = 'internetdata.warned.' . substr(hash('sha256', $message), 0, 40);
+                if ($store->get($key) !== null) {
+                    return;
+                }
+                $store->set($key, 1, self::WARN_TTL_SECONDS);
+            } catch (\Throwable) {
+                // A store that fails is no reason to fail the request or keep a message back.
+            }
+        }
+        if (is_callable($onWarn)) {
+            $onWarn($message);
+            return;
+        }
+        error_log("[internetdata] {$message}");
     }
 }

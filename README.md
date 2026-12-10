@@ -67,6 +67,8 @@ A condition is written in the shape of a `Result`, and only the members you name
 
 Values are matched by equality, strings without regard to case. A LIST means any-of. A map of `gte`/`gt`/`lte`/`lt` compares numbers, and every bound you give must hold, so two of them are a range. A member the answer holds as a list, such as `web`'s rows or `pubproxy.protocols`, matches when any one element does, and a nested condition must hold within that one element. Members set to `false` or `null` are ignored, so a condition states the signals you act on; one that constrains nothing would match every request, and is refused when the middleware is built rather than silently blocking all your traffic.
 
+A key in `config/internetdata.php` that the middleware does not read does nothing, and a misspelled `block_condition` blocks nobody, so the middleware warns of each one, naming the nearest key (`Did you mean "block_condition"?`), at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`). The app boots all the same. Set `on_warn` to a callable to take the message yourself; by default it goes to PHP's `error_log`.
+
 ## Let a verified crawler through
 
 Set `allow_bots` and the middleware sends each request's own `User-Agent` with its lookup when it names a crawler, so the answer says whose bot it names and whether this address bears that out. A request whose verdict is `verified`, a crawler its operator vouches for here, is never refused, whatever `block_condition` matches; its answer is still attached:
