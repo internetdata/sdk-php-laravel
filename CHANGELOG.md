@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.7 - 2026-12-11
+
+### Features
+
+- Require internetdata 3.5.0: ip_ranges.domains and a range's domain, and 9 more named crawlers ([`386df66`](https://github.com/internetdata/sdk-php-laravel/commit/386df6660671f4754d01717c51a50a32d6915a1f))
+
 ## 2.0.6 - 2026-12-10
 
 ### Fixes
