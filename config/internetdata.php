@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     // Your API key: create a free one in the console. A free key answers the basics on
-    // its organization's quota; a paid plan answers every field.
+    // its organization's quota; a paid plan answers more.
     'api_key' => env('INTERNETDATA_API_KEY'),
 
     // What to block on, in the shape of a Result. Leave it null to only enrich the
@@ -32,9 +32,9 @@ return [
 
     // Send each request's own User-Agent with its lookup, and never refuse a request
     // whose answer says a crawler's operator vouches for this address (a userAgent
-    // verdict of 'verified'), whatever block_condition matches. Only an answer with
-    // every field carries the verdict, so without a paid key nothing is let through
-    // by it. Off by default: on, answers are cached per address and user agent.
+    // verdict of 'verified'), whatever block_condition matches. The verdict needs a paid
+    // plan that includes it: a key on any other plan is never answered one, so nothing is
+    // let through by it. Off by default: on, answers are cached per address and user agent.
     'allow_bots' => false,
 
     // The store from config/cache.php that answers are kept in between requests: under
