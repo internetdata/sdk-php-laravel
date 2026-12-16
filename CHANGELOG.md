@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.8 - 2026-12-16
+
+### Features
+
+- Require internetdata 3.6.0: IP Place's isPlace and place, and 9 more named crawlers ([`4440710`](https://github.com/internetdata/sdk-php-laravel/commit/4440710b53fb69f3f4b4686ac829b8e682c8275b))
+
 ## 2.0.7 - 2026-12-11
 
 ### Features
