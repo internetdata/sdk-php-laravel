@@ -252,6 +252,61 @@ final class MiddlewareTest extends TestCase
         self::assertNull(InternetDataMiddleware::lookup($request)?->result->isBot, 'left out reads null, never false');
     }
 
+    // IP Place is a paid answer's: `isPlace` and `place.category` refuse a place's address from a public
+    // visitor, whether its point is served or null, another category and an empty row let through, and an
+    // answer without the members reads null and is warned about.
+    public function testAPlaceConditionRefusesAPlacesAddressAndLetsAnotherThrough(): void
+    {
+        $airport = ['category' => 'airport', 'name' => 'Heathrow Airport', 'city' => 'West Drayton', 'country' => 'GB',
+            'iata' => 'LHR', 'confidence' => 'high'];
+        $answers = [
+            'a point' => [...$airport, 'latitude' => 51.4775, 'longitude' => -0.46139],
+            'a null point' => [...$airport, 'latitude' => null, 'longitude' => null],
+        ];
+        foreach ($answers as $why => $place) {
+            foreach ([['isPlace' => true], ['place' => ['category' => 'airport']]] as $condition) {
+                $blocked = self::middleware(new MwOptions(
+                    client: self::client(self::serving(Stub::answer('37.218.227.5', ['is_place' => true, 'place' => $place]))),
+                    blockCondition: $condition,
+                ));
+                self::assertSame(
+                    403,
+                    self::pass($blocked, self::request(ip: '37.218.227.5'))->getStatusCode(),
+                    $why . ' ' . json_encode($condition),
+                );
+            }
+        }
+
+        $hotel = self::middleware(new MwOptions(
+            client: self::client(self::serving(Stub::answer('37.218.227.5', ['is_place' => true, 'place' => $airport]))),
+            blockCondition: ['place' => ['category' => 'hotel']],
+        ));
+        self::assertSame(200, self::pass($hotel, self::request(ip: '37.218.227.5'))->getStatusCode());
+
+        $person = self::middleware(new MwOptions(
+            client: self::client(self::serving(Stub::answer(self::PUBLIC_IP, ['is_place' => false, 'place' => new \stdClass()]))),
+            blockCondition: ['isPlace' => true],
+        ));
+        $request = self::request(ip: self::PUBLIC_IP);
+        self::assertSame(200, self::pass($person, $request)->getStatusCode());
+        self::assertFalse(InternetDataMiddleware::lookup($request)?->result->isPlace);
+        self::assertTrue(InternetDataMiddleware::lookup($request)?->result->place?->isEmpty());
+
+        $warnings = [];
+        $free = self::middleware(new MwOptions(
+            client: self::client(self::serving(Stub::answer(self::PUBLIC_IP))),
+            blockCondition: ['isPlace' => true],
+            onWarn: function (string $m) use (&$warnings): void {
+                $warnings[] = $m;
+            },
+        ));
+        $request = self::request(ip: self::PUBLIC_IP);
+        self::assertSame(200, self::pass($free, $request)->getStatusCode());
+        self::assertNull(InternetDataMiddleware::lookup($request)?->result->isPlace, 'left out reads null, never false');
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('isPlace', $warnings[0]);
+    }
+
     // The corpus's `capped` case, through the middleware: a capped lookup is a failed one, so the request
     // goes on with nothing attached (or is refused under failClosed), and one error naming quota_exceeded
     // is logged a minute however many requests fail open.
