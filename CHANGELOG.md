@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.9 - 2026-12-19
+
+### Fixes
+
+- Require internetdata 3.6.1: guzzle and psr7 past their security fixes, and 13 more named crawlers ([`230566b`](https://github.com/internetdata/sdk-php-laravel/commit/230566b4d229b85272ea8d6d7d34947c6136ad19))
+
 ## 2.0.8 - 2026-12-16
 
 ### Features
