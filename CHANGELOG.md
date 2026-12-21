@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.10 - 2026-12-21
+
+### Fixes
+
+- Require internetdata 3.6.2: a NaN bound is refused when built, and 12 more named crawlers ([`7c51509`](https://github.com/internetdata/sdk-php-laravel/commit/7c51509abed8f6053e18329a627c8638342475c8))
+
 ## 2.0.9 - 2026-12-19
 
 ### Fixes
