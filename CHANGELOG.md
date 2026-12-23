@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.11 - 2026-12-23
+
+### Fixes
+
+- Require internetdata 3.6.3: the middleware warns once of a non-public client address, whatever the address ([`fe84c40`](https://github.com/internetdata/sdk-php-laravel/commit/fe84c40c5e88a5510332ed5a271618f74fabe8ed))
+- README: an address using no key has its own quota too ([`6d34e27`](https://github.com/internetdata/sdk-php-laravel/commit/6d34e27a4c0cc4fa39faf2a78fbe04223de14d39))
+
 ## 2.0.10 - 2026-12-21
 
 ### Fixes
