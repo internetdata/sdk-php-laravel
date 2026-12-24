@@ -66,6 +66,38 @@ final class ServiceProviderTest extends TestCase
         self::assertStringContainsString('quota_exceeded', $logged[0]);
     }
 
+    public function testWithNoKeyBuildingTheMiddlewareWarnsOnce(): void
+    {
+        $noKey = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        )['middleware']['noKey'];
+        $warnings = [];
+        $this->app['config']->set('internetdata.client', null);
+        $this->app['config']->set('internetdata.cache_store', false);
+        $this->app['config']->set('internetdata.on_warn', function (string $m) use (&$warnings): void {
+            $warnings[] = $m;
+        });
+
+        foreach ($noKey['keys'] as $key) {
+            $warnings = [];
+            $this->app['config']->set('internetdata.api_key', $key);
+            $this->app->forgetInstance(InternetDataMiddleware::class);
+            $this->app->make(InternetDataMiddleware::class);
+
+            self::assertCount($noKey['warnings'], $warnings, var_export($key, true));
+            self::assertStringContainsString($noKey['names'], $warnings[0]);
+        }
+
+        $warnings = [];
+        $this->app['config']->set('internetdata.api_key', 'k');
+        $this->app->forgetInstance(InternetDataMiddleware::class);
+        $this->app->make(InternetDataMiddleware::class);
+        self::assertSame([], $warnings);
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(InternetDataMiddleware::class);

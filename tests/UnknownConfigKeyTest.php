@@ -154,6 +154,8 @@ final class UnknownConfigKeyTest extends TestCase
 
     public function testTheShippedConfigAloneWarnsOfNothing(): void
     {
+        // What the config reads from INTERNETDATA_API_KEY: with none, the middleware warns of it.
+        $this->app['config']->set('internetdata.api_key', 'k');
         $this->app['config']->set('internetdata.on_warn', null);
         $this->app['config']->set('internetdata.client', null);
         $this->app['config']->set('internetdata.cache_store', null);
