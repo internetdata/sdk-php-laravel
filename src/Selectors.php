@@ -18,7 +18,8 @@ final class Selectors
 {
     private static ?CoreSelectors $bound = null;
 
-    private static function bound(): CoreSelectors
+    /** @internal The core's selectors over a Laravel request. */
+    public static function bound(): CoreSelectors
     {
         return self::$bound ??= new CoreSelectors(
             static fn (Request $request): RequestView => new RequestView(
@@ -62,7 +63,7 @@ final class Selectors
      */
     public static function xff(int $depth = 0): callable
     {
-        return self::bound()->xff($depth);
+        return new CacheableSelector('xff', $depth);
     }
 
     /**
@@ -72,6 +73,6 @@ final class Selectors
      */
     public static function header(string $name): callable
     {
-        return self::bound()->header($name);
+        return new CacheableSelector('header', $name);
     }
 }

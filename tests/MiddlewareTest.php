@@ -480,6 +480,97 @@ final class MiddlewareTest extends TestCase
         self::assertSame('146.70.116.131', InternetDataMiddleware::lookup($request)?->ip);
     }
 
+    // The corpus's `failedLookups`, through the middleware: the request goes on with nothing attached
+    // (or is refused under failClosed), and the failure is said once a minute at its own level.
+    public function testAFailedLookupIsSaidAtItsLevelOnceAMinute(): void
+    {
+        $failed = self::corpus()['failedLookups'];
+        self::assertNotEmpty($failed['cases']);
+        foreach ($failed['cases'] as $case) {
+            foreach ([false, true] as $closed) {
+                $why = "{$case['name']}, " . ($closed ? 'failClosed' : 'fail open');
+                $errors = $warnings = [];
+                $stub = new Stub(Stub::lookups([self::PUBLIC_IP => [
+                    'status' => $case['status'], 'headers' => $case['headers'], 'body' => $case['body'],
+                ]]));
+                $middleware = self::middleware(new MwOptions(
+                    client: self::client($stub),
+                    ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+                    blockCondition: self::toIdiom($failed['condition']),
+                    failClosed: $closed,
+                    onWarn: function (string $m) use (&$warnings): void {
+                        $warnings[] = $m;
+                    },
+                    onError: function (string $m) use (&$errors): void {
+                        $errors[] = $m;
+                    },
+                ));
+                for ($i = 0; $i < 4; $i++) {
+                    $request = self::request();
+                    self::assertSame($closed ? 403 : 200, self::pass($middleware, $request)->getStatusCode(), $why);
+                    self::assertNull(InternetDataMiddleware::lookup($request)?->result, $why);
+                }
+                $said = ['error' => $errors, 'warn' => $warnings];
+                foreach ($said as $level => $lines) {
+                    $want = ($case['log']['level'] ?? null) === $level ? 1 : 0;
+                    self::assertCount($want, $lines, "{$why}: {$level}");
+                    foreach ($lines as $line) {
+                        self::assertStringContainsString("a lookup raised {$case['log']['names']}", $line, $why);
+                    }
+                }
+            }
+        }
+    }
+
+    public function testALongAgentIsCutBeforeItIsSent(): void
+    {
+        $long = self::corpus()['longAgent'];
+        foreach ($long['agents'] as $agent) {
+            $header = $agent['prefix'] . str_repeat($agent['repeat'], $agent['times']);
+            $stub = self::serving(Stub::answer(self::PUBLIC_IP, ['is_vpn' => true]));
+            $middleware = self::middleware(new MwOptions(
+                client: self::client($stub),
+                ipSelector: fn (Request $r): string => $long['ip'],
+                blockCondition: self::toIdiom($long['condition']),
+                allowBots: true,
+                onWarn: static function (string $m): void {
+                },
+            ));
+
+            $response = self::pass($middleware, self::request(['User-Agent' => $header]));
+
+            self::assertSame(403, $response->getStatusCode());
+            self::assertCount($long['expect']['requests'], $stub->calls);
+            parse_str($stub->requests[0]->getUri()->getQuery(), $query);
+            self::assertSame(substr($header, 0, $agent['sentBytes']), $query['user_agent'] ?? null);
+        }
+    }
+
+    // `php artisan config:cache` writes the config with var_export() and requires it back, which a
+    // closure cannot survive.
+    public function testASelectorInTheConfigSurvivesConfigCache(): void
+    {
+        $config = ['header' => Selectors::header('CF-Connecting-IP'), 'xff' => Selectors::xff(1)];
+        $request = self::request([
+            'CF-Connecting-IP' => self::PUBLIC_IP,
+            'X-Forwarded-For' => '203.0.113.9, 150.172.238.178',
+        ]);
+        $want = ['header' => self::PUBLIC_IP, 'xff' => '150.172.238.178'];
+
+        $file = (string) tempnam(sys_get_temp_dir(), 'config');
+        file_put_contents($file, '<?php return ' . var_export($config, true) . ';' . PHP_EOL);
+        try {
+            $cached = require $file;
+        } finally {
+            unlink($file);
+        }
+
+        foreach ($want as $name => $ip) {
+            self::assertSame($ip, $config[$name]($request), "{$name}, as configured");
+            self::assertSame($ip, $cached[$name]($request), "{$name}, from the cache");
+        }
+    }
+
     public function testCorpusConditions(): void
     {
         // Decoded with objects too, so a detail served as `{}` is not sent as `[]`.
