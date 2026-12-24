@@ -109,7 +109,7 @@ That header is read from every connection, whatever your proxy settings, so name
 
 `\InternetData\Laravel\Selectors::xff()` reads `X-Forwarded-For` directly. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. If you know how many proxies sit in front, count from the right instead: `Selectors::xff(1)` is the address your nearest proxy saw.
 
-Anything else, name a class and method of your own, such as `[App\Support\Visitor::class, 'address']`, which receives the request and returns an address. A closure in the config file stops `php artisan config:cache`.
+Anything else, name a static method of your own, `'ip_selector' => [App\Support\Visitor::class, 'address']`, declared `public static function address(Request $request): ?string`. A closure in the config file stops `php artisan config:cache`.
 
 If the address resolves to a private one, the middleware says so, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`, which under PHP-FPM is every request). That is expected locally and is the signal to fix your configuration anywhere else.
 
