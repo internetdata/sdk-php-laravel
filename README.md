@@ -56,15 +56,25 @@ A condition is written in the shape of a `Result`, and only the members you name
 
 ```php
 ['isAnycast' => true]                                     // anycast space
-['asn' => ['type' => 'hosting']]                          // the network's type
 ['isBot' => true]                                         // crawlers, monitors and scanners
 ['place' => ['category' => 'airport']]                    // an airport's network, on a paid plan that includes it
 ['isPlace' => true]                                       // any place's network, on a paid plan
 [['isSatellite' => true], ['isCarrier' => true]]          // satellite and mobile carrier space
-[['isHosting' => true], ['isCdn' => true]]                // traffic from servers, not people
-[['isVpn' => true], ['isTor' => true], ['isResproxy' => true]]  // anonymity: a list is OR
+[['isVpn' => true], ['isTor' => true]]                    // anonymity: a list is OR
 ['isVpn' => true, 'vpn' => ['provider' => 'nordvpn']]     // one provider
-['resproxy' => ['hits' => ['gte' => 5]]]                  // a numeric threshold
+['isDcproxy' => true, 'dcproxy' => ['hits' => ['gte' => 5]]]  // a numeric threshold
+```
+
+A rule on residential proxies or on hosting also refuses people on iCloud Private Relay, Apple's service for iPhone and Mac users, whose addresses are often seen as both. If you write one, let those visitors through first, as a handler can:
+
+```php
+Route::post('/signup', function (Request $request) {
+    $result = InternetDataMiddleware::lookup($request)?->result;
+    if (!$result?->isRelay && ($result?->isResproxy || $result?->isHosting)) {
+        return response('Please sign up from your own connection.', 403);
+    }
+    // ...
+});
 ```
 
 Values are matched by equality, strings without regard to case. A LIST means any-of. A map of `gte`/`gt`/`lte`/`lt` compares numbers, and every bound you give must hold, so two of them are a range. A member the answer holds as a list, such as `web`'s rows or `pubproxy.protocols`, matches when any one element does, and a nested condition must hold within that one element. Members set to `false` or `null` are ignored, so a condition states the signals you act on; one that constrains nothing would match every request, and is refused when the middleware is built rather than silently blocking all your traffic.
@@ -77,7 +87,7 @@ Set `allow_bots` and the middleware sends each request's own `User-Agent` with i
 
 ```php
 'allow_bots' => true,
-'block_condition' => ['isHosting' => true],
+'block_condition' => ['isDcproxy' => true],
 ```
 
 With it on, a condition can also refuse a forged crawler: `['userAgent' => ['verdict' => 'spoofed']]`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the app's cache store (`cache_store`) so the bound holds under PHP-FPM too (with it set to `false`, only within one process): past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer on a paid plan that includes it carries the verdict, and `bot` is a paid member too, so a key on a plan without it gets no bot pass and nothing is let through by it; the middleware warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
@@ -99,13 +109,15 @@ That header is read from every connection, whatever your proxy settings, so name
 
 `\InternetData\Laravel\Selectors::xff()` reads `X-Forwarded-For` directly. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. If you know how many proxies sit in front, count from the right instead: `Selectors::xff(1)` is the address your nearest proxy saw.
 
-Anything else, pass your own callable. It receives the request and returns an address.
+Anything else, name a class and method of your own, such as `[App\Support\Visitor::class, 'address']`, which receives the request and returns an address. A closure in the config file stops `php artisan config:cache`.
 
 If the address resolves to a private one, the middleware says so, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`, which under PHP-FPM is every request). That is expected locally and is the signal to fix your configuration anywhere else.
 
 ## When a lookup fails
 
 The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, a rate limit or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
+
+Each is logged, at most once a minute across requests through the cache store (`cache_store`). A key the API refuses, `unauthorized` or `forbidden`, is logged at error level, to PHP's error log or `on_error`, since requests are not being checked until it is replaced. A network failure, a server error or a rate limit is a warning, to the error log or `on_warn`. A `bad_request` is not logged, since a visitor can cause one. Without an `api_key` or a `client`, lookups run on the small quota your server's own address has, with the basic fields alone, and the middleware warns of it when it is built.
 
 A key past its organization's quota gets a `429` without `Retry-After`, and so does an address using no key that is past its own quota. The SDK raises it as `quota_exceeded`, so for the middleware it is a failed lookup too: the request is let through with nothing attached, and the lookup's `error` says so. `fail_closed` refuses the request. The middleware logs it at error level, naming `quota_exceeded`, at most once a minute across requests, which it holds in the cache store (`cache_store`: your default store unless you name another), since PHP-FPM builds the application for every request; with `cache_store` set to `false` the minute is per request. It goes to PHP's error log, or to a callable under `on_error` in `config/internetdata.php`. An answer that carries `cap_reached` true (none does today) is raised as `InternetData\CapReachedException`, whose `result` is that answer, and fails the same way.
 
@@ -126,7 +138,7 @@ $lookup->result->isVpn ?? false   // when you only want the flag
 $lookup->result->company?->name   // null on the free plan, never ''
 ```
 
-A `block_condition` naming a member your plan does not serve, such as `location.city` or `asn.type` on the free plan, can never match, so the middleware warns, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`), instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
+A `block_condition` naming a member your plan does not serve, such as `location.city` or `asn.type` on the free plan, can never match, and neither can a misspelled limit such as `gtee` for `gte`, so the middleware warns, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`), instead of failing silently. A term inside `company` or `abuse` is reported by that object's name, `company`. Set `on_missing_field` to `throw` to make it an error.
 
 ## Other Libraries
 

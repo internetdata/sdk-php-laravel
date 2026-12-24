@@ -11,7 +11,7 @@ return [
     // request and decide in your own controllers.
     //
     //   'block_condition' => ['location' => ['country' => ['CU', 'IR', 'KP']]],
-    //   'block_condition' => ['asn' => ['type' => 'hosting']],
+    //   'block_condition' => ['isDcproxy' => true, 'dcproxy' => ['hits' => ['gte' => 5]]],
     //   'block_condition' => [['isVpn' => true], ['isTor' => true]],
     'block_condition' => null,
 
