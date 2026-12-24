@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.14 - 2026-12-24
+
+### Features
+
+- Require internetdata 3.8.0: a lookup says when a crawler's agent was withheld ([`ab783f5`](https://github.com/internetdata/sdk-php-laravel/commit/ab783f56a5473580871e19ceccc6547959b5f243))
+
+### Fixes
+
+- Refuse an on_blocked that cannot be called when the middleware is built ([`a5f95ac`](https://github.com/internetdata/sdk-php-laravel/commit/a5f95ac40b0b5aebf57990651b38b023cb548e78))
+
 ## 2.0.13 - 2026-12-24
 
 ### Fixes
