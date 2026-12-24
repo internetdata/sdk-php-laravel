@@ -98,6 +98,39 @@ final class ServiceProviderTest extends TestCase
         self::assertSame([], $warnings);
     }
 
+    public function testAnOnBlockedThatCannotBeCalledIsRefusedWhenBuilt(): void
+    {
+        $given = ['App\\Missing', 'App\\Missing::refuse', [Refusals::class, 'missing'], Refusals::class, false];
+        foreach ($given as $onBlocked) {
+            $this->app['config']->set('internetdata.on_blocked', $onBlocked);
+            $this->app->forgetInstance(InternetDataMiddleware::class);
+            try {
+                $this->app->make(InternetDataMiddleware::class);
+                self::fail(var_export($onBlocked, true) . ' was taken as on_blocked');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('on_blocked must be callable', $e->getMessage());
+            }
+        }
+    }
+
+    public function testEveryFormOfCallableOnBlockedAnswersTheRefusal(): void
+    {
+        $refusals = new Refusals();
+        foreach ([
+            $refusals,
+            [$refusals, 'answer'],
+            [Refusals::class, 'answerStatically'],
+            Refusals::class . '::answerStatically',
+        ] as $i => $onBlocked) {
+            $this->app['config']->set('internetdata.on_blocked', $onBlocked);
+            $this->app->forgetInstance(InternetDataMiddleware::class);
+            $response = $this->app->make(InternetDataMiddleware::class)
+                ->handle(Request::create('/'), static fn (): Response => new Response('ok'));
+
+            self::assertSame(451, $response->getStatusCode(), "form {$i}");
+        }
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(InternetDataMiddleware::class);
@@ -110,5 +143,24 @@ final class ServiceProviderTest extends TestCase
         self::assertSame(403, $response->getStatusCode());
         self::assertFalse($reached, 'the route answered a blocked request');
         self::assertCount(1, $this->stub->calls);
+    }
+}
+
+/** An `on_blocked` in each shape PHP can call. */
+final class Refusals
+{
+    public function __invoke(): Response
+    {
+        return new Response('no', 451);
+    }
+
+    public function answer(): Response
+    {
+        return new Response('no', 451);
+    }
+
+    public static function answerStatically(): Response
+    {
+        return new Response('no', 451);
     }
 }

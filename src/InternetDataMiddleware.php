@@ -25,8 +25,15 @@ final class InternetDataMiddleware
 {
     public const ATTRIBUTE = 'internetdata';
 
+    /** @throws \InvalidArgumentException When `$onBlocked` cannot be called. */
     public function __construct(private readonly Core $core, private readonly mixed $onBlocked)
     {
+        // Refused here, since one that cannot be called raises on every request it should refuse.
+        if (!is_callable($onBlocked)) {
+            throw new \InvalidArgumentException(
+                'internetdata: on_blocked must be callable, got ' . get_debug_type($onBlocked)
+            );
+        }
     }
 
     public function handle(Request $request, Closure $next): Response
