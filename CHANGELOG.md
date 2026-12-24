@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.12 - 2026-12-24
+
+### Features
+
+- Require internetdata 3.7.0: a refused key and a failed lookup are logged, and a long User-Agent no longer gets past a block ([`26ddf99`](https://github.com/internetdata/sdk-php-laravel/commit/26ddf99752463ad1e03b715588e6764ef7b998fa))
+
+### Fixes
+
+- Selectors::header() and Selectors::xff() work with config:cache ([`ae70b75`](https://github.com/internetdata/sdk-php-laravel/commit/ae70b75d93e3afd81a8f00471170ee532030027f))
+
 ## 2.0.11 - 2026-12-23
 
 ### Fixes
