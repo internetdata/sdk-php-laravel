@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.13 - 2026-12-24
+
+### Fixes
+
+- Require internetdata/internetdata 3.7.1: the device poll sends no extra request at its deadline, and a signal no longer cuts its wait short ([`d4326eb`](https://github.com/internetdata/sdk-php-laravel/commit/d4326eb6915d6e63828ab0e8dedeb30cd215a6f8))
+
 ## 2.0.12 - 2026-12-24
 
 ### Features
