@@ -411,6 +411,11 @@ final class MiddlewareTest extends TestCase
         self::assertSame(200, self::pass($middleware, $request)->getStatusCode());
         self::assertNull(InternetDataMiddleware::lookup($request));
         self::assertSame([], $stub->calls);
+
+        // Another path is looked up and refused, so the skip is what let the first one pass.
+        $other = Request::create('/account');
+        self::assertSame(403, self::pass($middleware, $other)->getStatusCode());
+        self::assertCount(1, $stub->calls);
     }
 
     public function testAFailingLookupLetsTheVisitorThrough(): void

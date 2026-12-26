@@ -31,6 +31,7 @@ final class ReadmeSetupTest extends TestCase
         self::$dir = sys_get_temp_dir() . '/internetdata-laravel-' . bin2hex(random_bytes(6));
         mkdir(self::$dir);
         file_put_contents(self::$dir . '/answer.json', json_encode(Stub::answer(self::PUBLIC_IP)));
+        file_put_contents(self::$dir . '/wrong-base.json', json_encode(self::wrongBaseUrlCase()['body']));
         self::$port = random_int(20000, 60000);
         self::$server = proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, __DIR__ . '/fake-api.php'],
@@ -96,11 +97,40 @@ final class ReadmeSetupTest extends TestCase
 
     protected function defineEnvironment($app): void
     {
-        // Only what a test needs on top of the README: where the API is, and a public
-        // visitor, since a private address is answered without asking it.
+        // Only what a test needs on top of the README: where the API is.
         $app['config']->set('internetdata.base_url', 'http://127.0.0.1:' . self::$port);
-        $app['config']->set('internetdata.ip_selector', static fn (Request $r): string => self::PUBLIC_IP);
         $app['config']->set('internetdata.cache_store', false);
+    }
+
+    /** @return array{status: int, body: array<string, string>} The shared case for a mistaken base URL. */
+    private static function wrongBaseUrlCase(): array
+    {
+        $data = json_decode((string) file_get_contents(__DIR__ . '/../testdata/testdata.json'), true);
+        $cases = array_column($data['middleware']['failedLookups']['cases'], null, 'name');
+        return $cases['wrong-base-url'];
+    }
+
+    public function testABaseUrlThatAnswers404IsSaidOnceAtErrorLevel(): void
+    {
+        $errors = [];
+        $base = 'http://127.0.0.1:' . self::$port . '/wrong-base';
+        $this->app['config']->set('internetdata.api_key', self::KEY);
+        $this->app['config']->set('internetdata.base_url', $base);
+        $this->app['config']->set('internetdata.on_error', function (string $line) use (&$errors): void {
+            $errors[] = $line;
+        });
+
+        $asked = $this->visit();
+        $this->visit();
+
+        self::assertSame('/wrong-base/' . self::PUBLIC_IP, $asked[0]['path']);
+        self::assertCount(1, $errors);
+        foreach (['bad_request', '404', 'base URL'] as $named) {
+            self::assertStringContainsString($named, $errors[0]);
+        }
+        foreach (['wrong-base', '127.0.0.1', self::PUBLIC_IP, 'not found', self::KEY] as $kept) {
+            self::assertStringNotContainsString($kept, $errors[0]);
+        }
     }
 
     /** @return list<array{path: string, authorization: ?string}> */
@@ -109,7 +139,9 @@ final class ReadmeSetupTest extends TestCase
         @unlink(self::$dir . '/requests.jsonl');
         $middleware = $this->app->make(InternetDataMiddleware::class);
         $reached = false;
-        $response = $middleware->handle(Request::create('/'), function () use (&$reached): Response {
+        // A public visitor: a private address is answered without asking the API.
+        $request = Request::create('/', server: ['REMOTE_ADDR' => self::PUBLIC_IP]);
+        $response = $middleware->handle($request, function () use (&$reached): Response {
             $reached = true;
             return new Response('ok');
         });
