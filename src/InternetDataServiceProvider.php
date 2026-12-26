@@ -69,7 +69,7 @@ final class InternetDataServiceProvider extends ServiceProvider
             client: $config['client'] ?? null,
             apiKey: $config['api_key'] ?? null,
             baseUrl: $config['base_url'] ?? null,
-            timeout: (float) ($config['timeout'] ?? 2.5),
+            timeout: self::seconds($config['timeout'] ?? null),
             retries: (int) ($config['retries'] ?? 0),
             ipSelector: $config['ip_selector'] ?? null,
             blockCondition: $config['block_condition'] ?? null,
@@ -81,6 +81,23 @@ final class InternetDataServiceProvider extends ServiceProvider
             allowBots: (bool) ($config['allow_bots'] ?? false),
             onError: $config['on_error'] ?? null,
         );
+    }
+
+    /**
+     * The configured time limit. A blank one, which `env()` gives for a variable set to nothing, is
+     * the default, and other text that is no number is refused: cast as it stood, either read as 0,
+     * which is no limit at all.
+     */
+    private static function seconds(mixed $timeout): float
+    {
+        if ($timeout === null || (is_string($timeout) && trim($timeout) === '')) {
+            return 2.5;
+        }
+        $seconds = (float) $timeout;
+        if ($seconds === 0.0 && !is_numeric($timeout)) {
+            throw new \InvalidArgumentException('internetdata: timeout must be a number of seconds');
+        }
+        return $seconds;
     }
 
     private static function store(Application $app, mixed $name): ?CacheInterface
