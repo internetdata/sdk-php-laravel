@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.15 - 2026-12-26
+
+### Features
+
+- Require internetdata 3.9.0: a base URL that answers 404 is logged, and secrets stay out of errors ([`21f89fe`](https://github.com/internetdata/sdk-php-laravel/commit/21f89fe093d55e583ede74fcce1c453b0e487a6d))
+
+### Fixes
+
+- Read a blank timeout as the default, not as no time limit ([`6bd63b1`](https://github.com/internetdata/sdk-php-laravel/commit/6bd63b1962c311e9fab3464cd920a9150294b47c))
+- Refuse a timeout that is no number rather than reading part of it ([`0e0613d`](https://github.com/internetdata/sdk-php-laravel/commit/0e0613dc09493d581a3d352f53c4804fe26b26c5))
+
 ## 2.0.14 - 2026-12-24
 
 ### Features
