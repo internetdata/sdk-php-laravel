@@ -84,20 +84,19 @@ final class InternetDataServiceProvider extends ServiceProvider
     }
 
     /**
-     * The configured time limit. A blank one, which `env()` gives for a variable set to nothing, is
-     * the default, and other text that is no number is refused: cast as it stood, either read as 0,
-     * which is no limit at all.
+     * The configured time limit in seconds. A blank one, which `env()` gives for a variable set to
+     * nothing, is the default, and anything else that is no number is refused: cast as it stood, a
+     * blank read as 0, which is no limit at all, and `500ms` as 500 seconds.
      */
     private static function seconds(mixed $timeout): float
     {
         if ($timeout === null || (is_string($timeout) && trim($timeout) === '')) {
             return 2.5;
         }
-        $seconds = (float) $timeout;
-        if ($seconds === 0.0 && !is_numeric($timeout)) {
+        if (!is_numeric($timeout)) {
             throw new \InvalidArgumentException('internetdata: timeout must be a number of seconds');
         }
-        return $seconds;
+        return (float) $timeout;
     }
 
     private static function store(Application $app, mixed $name): ?CacheInterface

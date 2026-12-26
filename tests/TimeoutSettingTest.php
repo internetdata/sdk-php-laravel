@@ -35,7 +35,7 @@ final class TimeoutSettingTest extends TestCase
 
     public function testTextThatIsNoNumberIsRefused(): void
     {
-        foreach (['soon', false] as $wrong) {
+        foreach (['soon', '500ms', '2,5', false, true] as $wrong) {
             try {
                 $this->timeout($wrong);
                 self::fail(var_export($wrong, true) . ' was taken');
