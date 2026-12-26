@@ -92,7 +92,7 @@ Set `allow_bots` and the middleware sends each request's own `User-Agent` with i
 
 With it on, a condition can also refuse a forged crawler: `['userAgent' => ['verdict' => 'spoofed']]`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the app's cache store (`cache_store`) so the bound holds under PHP-FPM too (with it set to `false`, only within one process): past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer on a paid plan that includes it carries the verdict, and `bot` is a paid member too, so a key on a plan without it gets no bot pass and nothing is let through by it; the middleware warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
 
-`$lookup->agentWithheld` is `true` where a crawler's agent was not sent: past those four, or because its name came after the 1,024 bytes an agent is cut to. No verdict comes back for such a request, so a condition on the verdict cannot match it. To refuse a forged crawler there too, run this after `InternetDataMiddleware`:
+`$lookup->agentWithheld` is `true` where a crawler's agent was not sent: past those four, or because its name came after the 1,024 bytes an agent is cut to. No verdict comes back for such a request, so a condition on the verdict cannot match it. To refuse there a request from an address that is no verified bot's (`bot` is a paid member too, and on a plan without it this lets every request through), run this after `InternetDataMiddleware`:
 
 ```php
 namespace App\Http\Middleware;
@@ -106,7 +106,8 @@ class RefuseUnverifiedCrawlers
     public function handle(Request $request, Closure $next): mixed
     {
         $lookup = InternetDataMiddleware::lookup($request);
-        if ($lookup?->agentWithheld && $lookup->result !== null && $lookup->result->bot?->verified !== true) {
+        $bot = $lookup?->result?->bot;
+        if ($lookup?->agentWithheld && $bot !== null && $bot->verified !== true) {
             return response()->json(['error' => 'access denied'], 403);
         }
         return $next($request);

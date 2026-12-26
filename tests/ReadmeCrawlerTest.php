@@ -46,7 +46,22 @@ final class ReadmeCrawlerTest extends TestCase
 
     public function testACrawlerWhoseAgentWasWithheldIsRefused(): void
     {
-        $answers = array_fill(0, 5, new Answer(200, [], (string) json_encode(Stub::answer(self::PUBLIC_IP))));
+        // A plan that answers `bot`, for an address that is no bot's.
+        self::assertSame([200, 200, 200, 200, 403], $this->visits(['is_bot' => false, 'bot' => new \stdClass()]));
+    }
+
+    public function testAPlanWithoutBotRefusesNobody(): void
+    {
+        self::assertSame([200, 200, 200, 200, 200], $this->visits([]));
+    }
+
+    /**
+     * @param array<string, mixed> $members
+     * @return list<int>
+     */
+    private function visits(array $members): array
+    {
+        $answers = array_fill(0, 5, new Answer(200, [], (string) json_encode(Stub::answer(self::PUBLIC_IP, $members))));
         $this->app['config']->set('internetdata.client', new Client(new ClientOptions(
             apiKey: 'k',
             httpClient: new GuzzleClient(['handler' => HandlerStack::create(new MockHandler($answers))]),
@@ -70,7 +85,6 @@ final class ReadmeCrawlerTest extends TestCase
                 fn (Request $r): Response => $second->handle($r, fn (): Response => new Response('ok')),
             )->getStatusCode();
         }
-
-        self::assertSame([200, 200, 200, 200, 403], $statuses);
+        return $statuses;
     }
 }
