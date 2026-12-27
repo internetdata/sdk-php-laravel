@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.16 - 2026-12-27
+
+### Fixes
+
+- Require internetdata 3.9.1: a base URL that cannot be used is refused ([`06b9a19`](https://github.com/internetdata/sdk-php-laravel/commit/06b9a19519c4337bcff6aa67b2cb8edd164749b7))
+
 ## 2.0.15 - 2026-12-26
 
 ### Features
