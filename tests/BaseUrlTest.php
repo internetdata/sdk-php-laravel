@@ -25,7 +25,7 @@ final class BaseUrlTest extends TestCase
 
     public function testABaseUrlNoRequestCanBeSentToFailsTheRequest(): void
     {
-        foreach (['https://gateway.example.test:99999', 'api.internetdata.io', ''] as $baseUrl) {
+        foreach (['https://gateway.example.test:99999', 'api.internetdata.io', '', 'https://127.0.0.1.'] as $baseUrl) {
             $this->app['config']->set('internetdata.base_url', $baseUrl);
             $this->app['config']->set('internetdata.api_key', 'k');
             $this->app['config']->set('internetdata.cache_store', false);
