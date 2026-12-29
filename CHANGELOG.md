@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.18 - 2026-12-29
+
+### Fixes
+
+- Require internetdata 3.10.1: addresses with a port read, login slips refused ([`0dd9fed`](https://github.com/internetdata/sdk-php-laravel/commit/0dd9fed96105de046413984dca0382e9b0de7c27))
+
 ## 2.0.17 - 2026-12-28
 
 ### Features
