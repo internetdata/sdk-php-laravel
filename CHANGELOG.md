@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 2.0.19 - 2026-12-30
+
+### Fixes
+
+- Require internetdata 3.10.2: any @ past a base URL's host refused, no key in JSON ([`732bd5f`](https://github.com/internetdata/sdk-php-laravel/commit/732bd5f678e0e2d0bcb4e772ca9aacd6cfa5529f))
+
 ## 2.0.18 - 2026-12-29
 
 ### Fixes
