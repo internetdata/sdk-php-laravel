@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace InternetData\Laravel\Tests;
 
-use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\Repository;
 use Illuminate\Http\Request;
 use InternetData\Client;
 use InternetData\Laravel\InternetDataMiddleware;
@@ -14,11 +12,6 @@ use InternetData\Options;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * A key the middleware does not read did nothing and said nothing: `block_conditon` left a VPN visitor with a
- * 200 where `block_condition` answers 403, and `allow_bot` sent no agent (2.0.5). Building the middleware warns
- * of each such key, naming the nearest, and never throws, so an app carrying one keeps booting.
- */
 final class UnknownConfigKeyTest extends TestCase
 {
     private const PUBLIC_IP = '146.70.116.130';
@@ -68,18 +61,17 @@ final class UnknownConfigKeyTest extends TestCase
         parent::tearDown();
     }
 
-    public function testATypoedKeyIsWarnedOfOnceNamingItAndTheNearestKey(): void
+    public function testAMisspelledBlockingRuleStopsTheMiddlewareBuilding(): void
     {
         $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
+        $this->app['config']->set('internetdata.cache_store', null);
 
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Did you mean "block_condition"?');
         $this->build();
-
-        self::assertCount(1, $this->warnings, 'one warning: ' . json_encode($this->warnings));
-        self::assertStringContainsString('"block_conditon"', $this->warnings[0]);
-        self::assertStringContainsString('Did you mean "block_condition"?', $this->warnings[0]);
     }
 
-    public function testEveryStrayKeyIsWarnedOfOnceWithTheNearestKeyWhereOneIsNear(): void
+    public function testTheErrorNamesEveryUnknownKeyButNeverItsValue(): void
     {
         $stray = [
             'block_conditon' => 'block_condition',
@@ -89,35 +81,36 @@ final class UnknownConfigKeyTest extends TestCase
             'bogus' => null,
         ];
         foreach ($stray as $key => $nearest) {
-            $this->app['config']->set("internetdata.{$key}", 1);
+            $this->app['config']->set("internetdata.{$key}", 'example-private-value');
         }
 
-        $this->build();
-
-        self::assertCount(count($stray), $this->warnings, json_encode($this->warnings));
-        foreach ($stray as $key => $nearest) {
-            $named = array_values(array_filter(
-                $this->warnings,
-                static fn (string $message): bool => str_contains($message, "\"{$key}\""),
-            ));
-            self::assertCount(1, $named, "one warning names {$key}");
-            if ($nearest === null) {
-                self::assertStringNotContainsString('Did you mean', $named[0], 'nothing is near enough to suggest');
-                continue;
+        try {
+            $this->build();
+            self::fail('the middleware accepted unknown config keys');
+        } catch (\InvalidArgumentException $error) {
+            $message = $error->getMessage();
+            self::assertStringNotContainsString('example-private-value', $message);
+            foreach ($stray as $key => $nearest) {
+                self::assertStringContainsString("unknown config key \"{$key}\"", $message);
+                if ($nearest !== null) {
+                    self::assertStringContainsString("Did you mean \"{$nearest}\"", $message);
+                }
             }
-            self::assertStringContainsString("Did you mean \"{$nearest}\"", $named[0], $key);
+            // Reading timeout_ms=2500 as timeout=2500 would hold a visitor for 42 minutes.
+            self::assertStringContainsString('seconds', $message);
+            self::assertSame([], $this->warnings);
+            self::assertSame([], $this->stub->calls);
         }
     }
 
-    // `timeout_ms: 2500` read as `timeout: 2500` would hold a visitor for 42 minutes.
-    public function testTheSuggestionForTimeoutSaysItIsInSeconds(): void
+    public function testAKeyWithNoCloseMatchListsTheSupportedOptions(): void
     {
-        $this->app['config']->set('internetdata.timeout_ms', 2500);
+        $this->app['config']->set('internetdata.bogus', true);
+        $this->app['config']->set('internetdata.on_warn', null);
 
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The keys are ');
         $this->build();
-
-        self::assertCount(1, $this->warnings);
-        self::assertStringContainsString('seconds', $this->warnings[0]);
     }
 
     public function testACorrectlySpelledFullConfigWarnsOfNothing(): void
@@ -174,93 +167,8 @@ final class UnknownConfigKeyTest extends TestCase
         $shipped = array_keys(require __DIR__ . '/../config/internetdata.php');
 
         self::assertIsArray($known, 'the provider names the keys it reads');
-        self::assertEqualsCanonicalizing($read, $known, 'a key read and left out is warned of when set');
+        self::assertEqualsCanonicalizing($read, $known, 'a missing key would reject a valid option');
         self::assertSame([], array_values(array_diff($shipped, $known)), 'the shipped config names a key unread');
-    }
-
-    // A misconfiguration is the same on every request: saying so once is a warning, a million times an outage.
-    public function testAStrayKeyIsWarnedOfAtBuildAndNeverAgainPerRequestOnceThereIsAStore(): void
-    {
-        $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
-        $this->app['config']->set('internetdata.cache_store', null);
-
-        foreach ([1, 2, 3] as $request) {
-            $this->app->forgetInstance(InternetDataMiddleware::class);
-            $this->build();
-        }
-
-        self::assertCount(1, $this->warnings, 'PHP-FPM builds one per request; the store holds the warning');
-    }
-
-    public function testWithNoStoreEachBuildWarnsAgain(): void
-    {
-        $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
-
-        foreach ([1, 2] as $request) {
-            $this->app->forgetInstance(InternetDataMiddleware::class);
-            $this->build();
-        }
-
-        self::assertCount(2, $this->warnings);
-    }
-
-    public function testAStoreThatFailsHoldsNoWarningBackAndBreaksNothing(): void
-    {
-        $failing = new class (new ArrayStore()) extends Repository {
-            public function get($key, $default = null): mixed
-            {
-                throw new \RuntimeException('the store is down');
-            }
-        };
-        $this->app->instance('cache', new class ($failing) {
-            public function __construct(private readonly Repository $store)
-            {
-            }
-
-            public function store(?string $name = null): Repository
-            {
-                return $this->store;
-            }
-        });
-        $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
-        $this->app['config']->set('internetdata.cache_store', null);
-
-        $this->build();
-
-        self::assertCount(1, $this->warnings);
-    }
-
-    public function testWithNoOnWarnTheWarningGoesToErrorLogAsTheCoresOthersDo(): void
-    {
-        $this->app['config']->set('internetdata.on_warn', null);
-        $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
-
-        $this->build();
-
-        $logged = (string) file_get_contents($this->errorLog);
-        self::assertStringContainsString('[internetdata] ', $logged);
-        self::assertStringContainsString('"block_conditon"', $logged);
-        self::assertStringContainsString('"block_condition"', $logged);
-        self::assertSame([], $this->warnings);
-    }
-
-    public function testAStrayKeyNeverStopsTheMiddlewareBuildingOrServing(): void
-    {
-        $this->app['config']->set('internetdata.block_conditon', ['isVpn' => true]);
-        $this->app['config']->set('internetdata.allow_bot', true);
-
-        $middleware = $this->build();
-        $reached = false;
-        $response = $middleware->handle(Request::create('/'), function () use (&$reached): Response {
-            $reached = true;
-            return new Response('served');
-        });
-
-        self::assertCount(2, $this->warnings, json_encode($this->warnings));
-        self::assertTrue($reached);
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('served', $response->getContent());
-        self::assertCount(1, $this->stub->calls, 'the visitor was still looked up');
     }
 
     public function testACorrectlySpelledKeyStillBlocks(): void
