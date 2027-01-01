@@ -43,12 +43,11 @@ final class ServiceProviderTest extends TestCase
         );
     }
 
-    // `on_error` is where a capped lookup's error goes, and the provider must carry it to the core: a
-    // key it dropped would send the error to error_log instead.
-    public function testOnErrorReachesTheCoreAndACappedLookupIsLoggedThere(): void
+    // Dropping `on_error` would send the quota error to PHP's error log instead.
+    public function testOnErrorReachesTheCoreAndASpentQuotaIsLoggedThere(): void
     {
         $stub = new Stub(Stub::lookups([
-            self::PUBLIC_IP => ['status' => 200, 'body' => Stub::answer(self::PUBLIC_IP, ['cap_reached' => true])],
+            self::PUBLIC_IP => ['status' => 429, 'body' => ['error' => 'quota exceeded']],
         ]));
         $logged = [];
         $this->app['config']->set('internetdata.client', new Client(
@@ -61,7 +60,7 @@ final class ServiceProviderTest extends TestCase
         $middleware = $this->app->make(InternetDataMiddleware::class);
         $response = $middleware->handle(Request::create('/'), static fn (): Response => new Response('ok'));
 
-        self::assertSame(200, $response->getStatusCode(), 'a capped lookup fails open');
+        self::assertSame(200, $response->getStatusCode(), 'a spent quota fails open');
         self::assertCount(1, $logged);
         self::assertStringContainsString('quota_exceeded', $logged[0]);
     }
