@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData\Laravel\Tests;
 
+use InternetData\Client;
 use InternetData\Laravel\InternetDataMiddleware;
 use InternetData\Laravel\InternetDataServiceProvider;
 use InternetData\Middleware\Options;
@@ -50,7 +51,7 @@ final class TimeoutSettingTest extends TestCase
         foreach ([[null, 0], ['', 0], ['  ', 0], [2, 2], ['3', 3], ['0', 0]] as [$given, $want]) {
             self::assertSame($want, $this->built('retries', $given)->retries, var_export($given, true));
         }
-        foreach (['twice', '1.5', 1.5, true, false] as $wrong) {
+        foreach (['twice', '1.5', 1.5, true, false, '9223372036854775808', '2.0000000000000001'] as $wrong) {
             try {
                 $this->built('retries', $wrong);
                 self::fail(var_export($wrong, true) . ' was taken');
@@ -58,6 +59,20 @@ final class TimeoutSettingTest extends TestCase
                 self::assertStringContainsString('retries', $e->getMessage());
             }
         }
+    }
+
+    public function testAnIntegerRetryCountCanHaveLeadingOrTrailingZeroes(): void
+    {
+        foreach ([['03', 3], ['2.0', 2], [' 00.00 ', 0], [2.0, 2]] as [$given, $want]) {
+            self::assertSame($want, $this->built('retries', $given)->retries, var_export($given, true));
+        }
+    }
+
+    public function testAnInjectedClientKeepsItsOwnRetries(): void
+    {
+        $client = new Client();
+        $this->app['config']->set('internetdata.client', $client);
+        self::assertSame($client, $this->built('retries', 'unused')->client);
     }
 
     private function timeout(mixed $configured): float

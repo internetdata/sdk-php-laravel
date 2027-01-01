@@ -70,7 +70,7 @@ final class InternetDataServiceProvider extends ServiceProvider
             apiKey: $config['api_key'] ?? null,
             baseUrl: $config['base_url'] ?? null,
             timeout: self::seconds($config['timeout'] ?? null),
-            retries: self::attempts($config['retries'] ?? null),
+            retries: isset($config['client']) ? null : self::attempts($config['retries'] ?? null),
             ipSelector: $config['ip_selector'] ?? null,
             blockCondition: $config['block_condition'] ?? null,
             failClosed: (bool) ($config['fail_closed'] ?? false),
@@ -105,10 +105,20 @@ final class InternetDataServiceProvider extends ServiceProvider
         if ($retries === null || (is_string($retries) && trim($retries) === '')) {
             return null;
         }
-        if (is_bool($retries) || filter_var($retries, FILTER_VALIDATE_INT) === false) {
-            throw new \InvalidArgumentException('internetdata: retries must be a whole number');
+        if (is_string($retries) && preg_match('/\A\+?([0-9]+)(?:\.0+)?\z/', trim($retries), $digits)) {
+            // Keep the range check exact even when the value is too large for a float.
+            $retries = ltrim($digits[1], '0') ?: '0';
         }
-        return (int) $retries;
+        if (is_float($retries) && (float) (int) $retries === $retries) {
+            $retries = (int) $retries;
+        }
+        if (is_int($retries) || is_string($retries)) {
+            $count = filter_var($retries, FILTER_VALIDATE_INT);
+            if ($count !== false) {
+                return $count;
+            }
+        }
+        throw new \InvalidArgumentException('internetdata: retries must be a whole number');
     }
 
     private static function store(Application $app, mixed $name): ?CacheInterface
