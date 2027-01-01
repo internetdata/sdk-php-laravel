@@ -79,7 +79,9 @@ Route::post('/signup', function (Request $request) {
 
 Values are matched by equality, strings without regard to case. A LIST means any-of. A map of `gte`/`gt`/`lte`/`lt` compares numbers, and every bound you give must hold, so two of them are a range. A member the answer holds as a list, such as `web`'s rows or `pubproxy.protocols`, matches when any one element does, and a nested condition must hold within that one element. Members set to `false` or `null` are ignored, so a condition states the signals you act on; one that constrains nothing would match every request, and is refused when the middleware is built rather than silently blocking all your traffic.
 
-A typo in `block_condition` can leave a route unprotected. When Laravel builds the middleware, it now throws `InvalidArgumentException` for any unknown key in `config/internetdata.php`. The message lists each key and suggests the closest spelling. Fix the file and run `php artisan config:cache` again if you cache your configuration.
+A typo in `block_condition` can leave a route unprotected. When Laravel builds the middleware, it now throws `InvalidArgumentException` for any unknown top-level key in `config/internetdata.php`. The message lists each key and suggests a spelling when it finds a close match. Fix the file and run `php artisan config:cache` again if you cache your configuration.
+
+Inside `block_condition`, a field the lookup can't find still follows [`on_missing_field`](#absent-is-not-false).
 
 ## Let a verified crawler through
 
@@ -132,7 +134,9 @@ That header is read from every connection, whatever your proxy settings, so name
 
 `\InternetData\Laravel\Selectors::xff()` reads the leftmost address in `X-Forwarded-For`. A visitor can supply that address unless your proxy overwrites the header. With one proxy, use `Selectors::xff(1)` to read the address your proxy saw.
 
-With more proxies, set `depth` to the number you run. Check it by opening your app through those proxies and counting the addresses in the header your app receives. A positive `depth` counts from the right. If the header is missing or too short, the middleware looks up `REMOTE_ADDR` and warns once. If you set `depth` too high, that address may be your own proxy on every request. A rule that blocks hosting networks could then block everyone.
+Set `depth` to the number of entries your trusted proxies add. To check, send a request through all your proxies without supplying `X-Forwarded-For` yourself. Count the addresses in the header your app receives. A positive `depth` counts from the right.
+
+If the header is missing or shorter than `depth`, the middleware looks up `REMOTE_ADDR` and warns once. Set `depth` too high and your app may look up its own proxy for every visitor. A rule that blocks hosting networks could then block everyone. If the header has enough entries, an excessive `depth` can select an address the visitor supplied without any warning.
 
 Anything else, name a static method of your own, `'ip_selector' => [App\Support\Visitor::class, 'address']`, declared `public static function address(Request $request): ?string`. A closure in the config file stops `php artisan config:cache`.
 
