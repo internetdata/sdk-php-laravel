@@ -2,6 +2,22 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 3.0.0 - 2027-01-01
+
+### Breaking changes
+
+- Require PHP 8.3 and InternetData 4.0 to hide keys in Laravel dumps ([`1d9bd9b`](https://github.com/internetdata/sdk-php-laravel/commit/1d9bd9b6d57aee09282ddff80bcd259eb3ddf82c))
+
+Read `$options->apiKey()` and `$options->baseUrl()` with parentheses. The [PHP migration guide](https://github.com/internetdata/sdk-php#upgrading-from-3x) covers sign-in methods, date types and required AS fields. Use `reverseIp` for the domains on a visitor’s address. Handle `quota_exceeded` for a spent quota. The SDK no longer raises `CapReachedException`.
+
+- Reject unknown Laravel settings when building the middleware ([`ae82516`](https://github.com/internetdata/sdk-php-laravel/commit/ae825160c207f9d14c7836f3a6b3fed7e5d2a29d))
+
+Fix misspelled keys in `config/internetdata.php`. The middleware now throws `InvalidArgumentException` and lists the keys it cannot use.
+
+- Use the connection address when X-Forwarded-For is too short ([`e2fa5d2`](https://github.com/internetdata/sdk-php-laravel/commit/e2fa5d275d63e3d3b0e642f70cf3655dcfb6c2b0))
+
+Before, the selector used the left-most address in the header, which a visitor can write. Now it uses the address the connection itself came from, which nobody can fake. If your `depth` is higher than the number of proxies you run, your app will look up its own proxy on every request, and a condition that blocks hosting networks could block everyone. To check your setting, open your app through all of your proxies and count the addresses in the `X-Forwarded-For` header it receives. That number is your `depth`. The middleware logs one warning when a header is shorter than `depth`.
+
 ## 2.0.20 - 2027-01-01
 
 ### Fixes
