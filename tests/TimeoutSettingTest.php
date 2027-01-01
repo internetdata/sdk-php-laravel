@@ -11,7 +11,7 @@ use InvalidArgumentException;
 use Orchestra\Testbench\TestCase;
 use ReflectionProperty;
 
-/** What the `timeout` key reads as: `env()` gives a string, and an empty one for a blank variable. */
+/** What the `timeout` and `retries` keys read as: `env()` gives a string, and an empty one for a blank variable. */
 final class TimeoutSettingTest extends TestCase
 {
     protected function getPackageProviders($app): array
@@ -45,16 +45,34 @@ final class TimeoutSettingTest extends TestCase
         }
     }
 
+    public function testRetriesIsAWholeNumberOrTheDefault(): void
+    {
+        foreach ([[null, 0], ['', 0], ['  ', 0], [2, 2], ['3', 3], ['0', 0]] as [$given, $want]) {
+            self::assertSame($want, $this->built('retries', $given)->retries, var_export($given, true));
+        }
+        foreach (['twice', '1.5', 1.5, true, false] as $wrong) {
+            try {
+                $this->built('retries', $wrong);
+                self::fail(var_export($wrong, true) . ' was taken');
+            } catch (InvalidArgumentException $e) {
+                self::assertStringContainsString('retries', $e->getMessage());
+            }
+        }
+    }
+
     private function timeout(mixed $configured): float
     {
+        return $this->built('timeout', $configured)->timeout;
+    }
+
+    private function built(string $key, mixed $configured): Options
+    {
         $this->app['config']->set('internetdata.api_key', 'k');
-        $this->app['config']->set('internetdata.timeout', $configured);
+        $this->app['config']->set("internetdata.{$key}", $configured);
         $this->app->forgetInstance(InternetDataMiddleware::class);
 
         $middleware = $this->app->make(InternetDataMiddleware::class);
         $core = (new ReflectionProperty($middleware, 'core'))->getValue($middleware);
-        /** @var Options $options */
-        $options = (new ReflectionProperty($core, 'options'))->getValue($core);
-        return $options->timeout;
+        return (new ReflectionProperty($core, 'options'))->getValue($core);
     }
 }

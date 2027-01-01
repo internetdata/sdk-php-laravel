@@ -70,7 +70,7 @@ final class InternetDataServiceProvider extends ServiceProvider
             apiKey: $config['api_key'] ?? null,
             baseUrl: $config['base_url'] ?? null,
             timeout: self::seconds($config['timeout'] ?? null),
-            retries: (int) ($config['retries'] ?? 0),
+            retries: self::attempts($config['retries'] ?? null),
             ipSelector: $config['ip_selector'] ?? null,
             blockCondition: $config['block_condition'] ?? null,
             failClosed: (bool) ($config['fail_closed'] ?? false),
@@ -97,6 +97,18 @@ final class InternetDataServiceProvider extends ServiceProvider
             throw new \InvalidArgumentException('internetdata: timeout must be a number of seconds');
         }
         return (float) $timeout;
+    }
+
+    /** An empty environment variable uses the default. Reject words and fractions before casting. */
+    private static function attempts(mixed $retries): ?int
+    {
+        if ($retries === null || (is_string($retries) && trim($retries) === '')) {
+            return null;
+        }
+        if (is_bool($retries) || filter_var($retries, FILTER_VALIDATE_INT) === false) {
+            throw new \InvalidArgumentException('internetdata: retries must be a whole number');
+        }
+        return (int) $retries;
     }
 
     private static function store(Application $app, mixed $name): ?CacheInterface
