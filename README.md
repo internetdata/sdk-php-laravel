@@ -130,7 +130,9 @@ For an edge that writes the address into its own header, name the header:
 
 That header is read from every connection, whatever your proxy settings, so name it only when your edge is the one way in: let only its published address ranges reach the app, or have your own proxy drop the header from every other connection. Otherwise a visitor who reaches the app directly picks the address that gets looked up.
 
-`\InternetData\Laravel\Selectors::xff()` reads `X-Forwarded-For` directly. Be aware that the left-most entry is whatever the caller sent, because proxies append to that header, so it is only trustworthy when an edge you control overwrites it. If you know how many proxies sit in front, count from the right instead: `Selectors::xff(1)` is the address your nearest proxy saw.
+`\InternetData\Laravel\Selectors::xff()` reads the leftmost address in `X-Forwarded-For`. A visitor can supply that address unless your proxy overwrites the header. With one proxy, use `Selectors::xff(1)` to read the address your proxy saw.
+
+With more proxies, set `depth` to the number you run. Check it by opening your app through those proxies and counting the addresses in the header your app receives. A positive `depth` counts from the right. If the header is missing or too short, the middleware looks up `REMOTE_ADDR` and warns once. If you set `depth` too high, that address may be your own proxy on every request. A rule that blocks hosting networks could then block everyone.
 
 Anything else, name a static method of your own, `'ip_selector' => [App\Support\Visitor::class, 'address']`, declared `public static function address(Request $request): ?string`. A closure in the config file stops `php artisan config:cache`.
 

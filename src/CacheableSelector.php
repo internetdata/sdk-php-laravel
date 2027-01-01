@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace InternetData\Laravel;
 
-use Illuminate\Http\Request;
+use InternetData\Middleware\WarningSelector;
 
 /**
  * A selector that `php artisan config:cache` can write into the cached config and read back,
@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
  *
  * @internal
  */
-final class CacheableSelector
+final class CacheableSelector implements WarningSelector
 {
     public function __construct(
         private readonly string $method,
@@ -20,9 +20,10 @@ final class CacheableSelector
     ) {
     }
 
-    public function __invoke(Request $request): ?string
+    public function __invoke(mixed $request, ?callable $warn = null): ?string
     {
-        return (Selectors::bound()->{$this->method}($this->argument))($request);
+        $selector = Selectors::bound()->{$this->method}($this->argument);
+        return $selector instanceof WarningSelector ? $selector($request, $warn) : $selector($request);
     }
 
     /** @param array{method: string, argument: string|int} $properties */
