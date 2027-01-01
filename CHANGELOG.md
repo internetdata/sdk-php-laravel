@@ -8,6 +8,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 - Require internetdata 3.10.3 to reject ambiguous base URLs ([`4ab790d`](https://github.com/internetdata/sdk-php-laravel/commit/4ab790d2ffc964430e848eef96acee3e1b33715a))
 - Reject invalid retry counts in Laravel configuration ([`02a0eea`](https://github.com/internetdata/sdk-php-laravel/commit/02a0eea5068e86fb58d0b929b83bbf399bf7e706))
+- Keep whole retry counts such as 03 and 2.0 and respect a supplied client ([`67d0f3c`](https://github.com/internetdata/sdk-php-laravel/commit/67d0f3cc38c197cee6c75a45b141af48cd30b583))
 
 ## 2.0.19 - 2026-12-30
 
